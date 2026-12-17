@@ -467,9 +467,16 @@ impl PytestDiffDatabase {
         })
     }
 
-    /// Close the database and checkpoint WAL to remove -wal and -shm files
+    /// Close the database and checkpoint WAL to remove -wal and -shm files.
+    ///
+    /// The file handle is released so the database file can be deleted or
+    /// replaced afterwards (required on Windows). Later calls on this object
+    /// operate on an empty in-memory database.
     fn close(&self) -> PyResult<()> {
-        let conn = self.conn.write();
+        let to_py_err = |e: rusqlite::Error| {
+            pyo3::exceptions::PyRuntimeError::new_err(format!("Failed to close database: {}", e))
+        };
+        let mut conn = self.conn.write();
         // Checkpoint WAL to merge it into main database file
         // TRUNCATE mode will truncate the WAL file to zero bytes
         conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
@@ -479,6 +486,9 @@ impl PytestDiffDatabase {
                     e
                 ))
             })?;
+        let file_conn =
+            std::mem::replace(&mut *conn, Connection::open_in_memory().map_err(to_py_err)?);
+        file_conn.close().map_err(|(_, e)| to_py_err(e))?;
         Ok(())
     }
 }
