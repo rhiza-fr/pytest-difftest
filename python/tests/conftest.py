@@ -10,6 +10,12 @@ import pytest
 pytest_plugins = ["pytester"]
 
 
+@pytest.fixture(autouse=True)
+def _utf8_subprocess_output(monkeypatch):
+    """Make pytester subprocesses write UTF-8 so their output decodes on Windows."""
+    monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
+
+
 @pytest.fixture
 def sample_project(pytester):
     """Create a simple project with a calculator module and tests.

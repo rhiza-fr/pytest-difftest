@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Windows support: Windows jobs in the CI test matrix and `x86_64-pc-windows-msvc` wheels in releases
+
 ### Fixed
 
 - Windows: `--diff` selected no affected tests. `std::fs::canonicalize` returned `\\?\` verbatim paths, so baseline keys stayed absolute and never matched recorded dependencies (now uses `dunce::canonicalize`)
