@@ -34,6 +34,16 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("pytest_difftest")
 
+
+class _ConsoleSafeFormatter(logging.Formatter):
+    """Replace characters the console cannot encode (e.g. ✓ on a cp1252 Windows console)."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        msg = super().format(record)
+        encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+        return msg.encode(encoding, "replace").decode(encoding)
+
+
 # Coverage module will be imported when needed (not at module level)
 # to avoid caching None if not installed during initial import
 
@@ -54,7 +64,7 @@ class PytestDiffPlugin:
         # Configure logging before any log calls
         if not logger.handlers:
             handler = logging.StreamHandler(sys.stdout)
-            handler.setFormatter(logging.Formatter("%(message)s"))
+            handler.setFormatter(_ConsoleSafeFormatter("%(message)s"))
             logger.addHandler(handler)
             logger.propagate = False
         logger.setLevel(logging.DEBUG if self.verbose else logging.INFO)

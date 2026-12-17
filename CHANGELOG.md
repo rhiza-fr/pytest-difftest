@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Stored file paths always use `/` separators, so `inspect --file pkg/mod.py` works on Windows and databases are portable across platforms. Existing Windows databases need a new baseline
 - `PytestDiffDatabase.close()` now releases the file handle, so `merge` to a remote URL can delete its temporary file on Windows
 - `LocalStorage.list_baselines()` returns `/`-separated keys on Windows
+- Log messages no longer raise `UnicodeEncodeError` on consoles that cannot encode `✓` (cp1252)
 
 ## [v0.3.0] - 2026-02-23
 
