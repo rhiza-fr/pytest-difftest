@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Windows: `--diff` selected no affected tests. `std::fs::canonicalize` returned `\\?\` verbatim paths, so baseline keys stayed absolute and never matched recorded dependencies (now uses `dunce::canonicalize`)
 - Stored file paths always use `/` separators, so `inspect --file pkg/mod.py` works on Windows and databases are portable across platforms. Existing Windows databases need a new baseline
 - `PytestDiffDatabase.close()` now releases the file handle, so `merge` to a remote URL can delete its temporary file on Windows
+- `LocalStorage.list_baselines()` returns `/`-separated keys on Windows
 
 ## [v0.3.0] - 2026-02-23
 
