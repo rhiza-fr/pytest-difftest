@@ -48,7 +48,7 @@ class LocalStorage(BaselineStorage):
         search_path = self.root / prefix if prefix else self.root
         if not search_path.exists():
             return []
-        return [str(p.relative_to(self.root)) for p in search_path.glob("**/*.db")]
+        return [p.relative_to(self.root).as_posix() for p in search_path.glob("**/*.db")]
 
     def download_all(self, local_dir: Path, prefix: str = "") -> list[Path]:
         """Download all .db files from the configured prefix to local_dir."""

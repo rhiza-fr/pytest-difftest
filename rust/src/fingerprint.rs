@@ -19,11 +19,18 @@ use crate::parser::parse_module_internal;
 use crate::types::{Block, ChangedFiles, Fingerprint};
 
 /// Convert an absolute path to a relative path by stripping the project root prefix.
+/// The result always uses `/` separators so stored paths match pytest node IDs
+/// and are portable across platforms.
 /// Falls back to the original path if it doesn't start with project_root.
 fn make_relative(abs_path: &str, project_root: &str) -> String {
     Path::new(abs_path)
         .strip_prefix(project_root)
-        .map(|p| p.to_string_lossy().to_string())
+        .map(|p| {
+            p.components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
         .unwrap_or_else(|_| abs_path.to_string())
 }
 
@@ -441,14 +448,14 @@ fn find_python_files(root: &str, scope_paths: &[String]) -> Result<Vec<PathBuf>>
     let mut files = Vec::new();
 
     // Convert root to absolute path
-    let root_path = std::fs::canonicalize(root).unwrap_or_else(|_| PathBuf::from(root));
+    let root_path = dunce::canonicalize(root).unwrap_or_else(|_| PathBuf::from(root));
 
     // Convert scope paths to absolute PathBufs for comparison
     let scope_paths_abs: Vec<PathBuf> = scope_paths
         .iter()
         .map(|p| {
             let path = PathBuf::from(p);
-            std::fs::canonicalize(&path).unwrap_or(path)
+            dunce::canonicalize(&path).unwrap_or(path)
         })
         .collect();
 
@@ -477,7 +484,7 @@ fn find_python_files(root: &str, scope_paths: &[String]) -> Result<Vec<PathBuf>>
             let abs_path = if path.is_absolute() {
                 path.to_path_buf()
             } else {
-                std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+                dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
             };
 
             // Determine if this is a test file
@@ -586,14 +593,14 @@ fn process_coverage_data_internal(
     // Convert scope paths to absolute PathBufs for comparison
     // If scope_paths is empty, use project_root as the default scope
     let scope_paths_abs: Vec<PathBuf> = if scope_paths.is_empty() {
-        vec![std::fs::canonicalize(project_root_path)
+        vec![dunce::canonicalize(project_root_path)
             .unwrap_or_else(|_| project_root_path.to_path_buf())]
     } else {
         scope_paths
             .iter()
             .map(|p| {
                 let path = PathBuf::from(p);
-                std::fs::canonicalize(&path).unwrap_or(path)
+                dunce::canonicalize(&path).unwrap_or(path)
             })
             .collect()
     };
@@ -902,7 +909,7 @@ mod tests {
         // Create a temp directory with a non-hidden project root inside
         // (tempdir names start with '.' which would be skipped by filter_entry)
         let dir = tempfile::tempdir().unwrap();
-        let root = std::fs::canonicalize(dir.path()).unwrap().join("project");
+        let root = dunce::canonicalize(dir.path()).unwrap().join("project");
         std::fs::create_dir_all(&root).unwrap();
 
         // Create a normal Python file
@@ -957,5 +964,33 @@ mod tests {
             make_relative("/home/user/project/src/main.py", "/home/user/project/"),
             "src/main.py"
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn test_make_relative_windows_uses_forward_slashes() {
+        assert_eq!(
+            make_relative(r"C:\project\pkg\mod.py", r"C:\project"),
+            "pkg/mod.py"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn test_find_python_files_strips_verbatim_prefix() {
+        // std::fs::canonicalize returns \\?\C:\... on Windows, which breaks
+        // strip_prefix against a plain project root.
+        let dir = tempfile::tempdir().unwrap();
+        let root = dunce::canonicalize(dir.path()).unwrap().join("project");
+        std::fs::create_dir_all(root.join("pkg")).unwrap();
+        std::fs::write(root.join("pkg").join("mod.py"), "pass").unwrap();
+
+        let root_str = root.to_str().unwrap();
+        let files = find_python_files(root_str, &[]).unwrap();
+        let rel: Vec<String> = files
+            .iter()
+            .map(|p| make_relative(&p.to_string_lossy(), root_str))
+            .collect();
+        assert_eq!(rel, vec!["pkg/mod.py".to_string()]);
     }
 }
