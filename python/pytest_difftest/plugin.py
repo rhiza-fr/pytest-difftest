@@ -407,7 +407,7 @@ class PytestDiffPlugin:
             return None
 
         try:
-            rel = str(collection_path.relative_to(get_rootdir(config)))
+            rel = collection_path.relative_to(get_rootdir(config)).as_posix()
         except ValueError:
             return None
 
